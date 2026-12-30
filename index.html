@@ -3,21 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0b0b">
   <title>DFC – Desi Fried Chicken</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 </head>
 <body>
-<aside class="save-bar" aria-label="Save menu options">
-  <div class="save-actions">
-    <button type="button" id="save-menu" class="save-button">Save this menu to your phone</button>
-    <button type="button" id="print-menu" class="print-button">Print / Save as PDF</button>
-  </div>
-  <p id="save-status" class="save-status" aria-live="polite">Download a clean offline HTML copy of this menu.</p>
-  <p class="save-helper">On iOS Safari, a blocked download may open the file—use Share &gt; Save to Files. On Android Chrome, if blocked, allow downloads or use the browser menu &gt; Download.</p>
-</aside>
 <section class="hero">
   <img src="images/cover.webp" alt="DFC Desi Fried Chicken" class="hero-cover" onerror="this.parentElement.remove()">
 </section>
+<aside id="save-bar" class="save-bar" aria-label="Add DFC Menu to your phone">
+  <button type="button" id="save-menu" class="save-button">Save this menu to your phone</button>
+</aside>
+<div id="save-toast" class="save-toast" role="status" aria-live="polite" hidden></div>
 <nav class="tabs">
   <a href="#chef-special">👨‍🍳 Chef's Special</a>
   <a href="#fried-chicken">🍗 Fried Chicken</a>
@@ -93,115 +92,56 @@
 <script>
 (() => {
   const saveButton = document.getElementById("save-menu");
-  const printButton = document.getElementById("print-menu");
-  const status = document.getElementById("save-status");
+  const saveBar = document.getElementById("save-bar");
+  const toast = document.getElementById("save-toast");
+  let installPrompt = null;
+  let toastTimer = null;
 
-  const placeholderSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500"><rect width="900" height="500" fill="#171717"/><text x="450" y="250" fill="#f6c453" font-family="Arial,sans-serif" font-size="34" text-anchor="middle">DFC menu image unavailable</text></svg>';
-  const placeholderDataUri = "data:image/svg+xml;base64," + btoa(placeholderSvg);
-
-  function setStatus(message) {
-    status.textContent = message;
+  function hideInstallButton() {
+    saveBar.hidden = true;
   }
 
-  function imageToDataUri(image) {
-    return fetch(image.src, { cache: "no-store" })
-      .then(response => {
-        if (!response.ok) throw new Error("Image response was not OK");
-        return response.blob();
-      })
-      .then(blob => new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error || new Error("Could not read image"));
-        reader.readAsDataURL(blob);
-      }));
+  function showIosSteps() {
+    clearTimeout(toastTimer);
+    toast.textContent = "Tap Share → Add to Home Screen";
+    toast.hidden = false;
+    toastTimer = setTimeout(() => {
+      toast.hidden = true;
+    }, 4500);
   }
 
-  function getInlineStyles() {
-    const styleLink = document.querySelector('link[rel="stylesheet"][href="style.css"]');
-    if (!styleLink) return "";
-
-    const sheet = styleLink.sheet;
-    if (!sheet) return "";
-
-    try {
-      return Array.from(sheet.cssRules).map(rule => rule.cssText).join("\n");
-    } catch {
-      return "";
-    }
+  if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
+    hideInstallButton();
   }
 
-  async function buildSnapshot() {
-    const snapshot = document.documentElement.cloneNode(true);
-    const saveBar = snapshot.querySelector(".save-bar");
-    if (saveBar) saveBar.remove();
-    snapshot.querySelectorAll("script").forEach(script => script.remove());
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    installPrompt = event;
+  });
 
-    const style = snapshot.querySelector('link[rel="stylesheet"][href="style.css"]');
-    if (style) {
-      const inlineStyle = document.createElement("style");
-      inlineStyle.textContent = getInlineStyles();
-      style.replaceWith(inlineStyle);
-    }
-
-    const images = Array.from(snapshot.querySelectorAll("img"));
-    let embeddedCount = 0;
-    let failedCount = 0;
-
-    for (const image of images) {
-      const liveImage = document.querySelector('img[src="' + CSS.escape(image.getAttribute("src")) + '"]');
-      if (!liveImage) {
-        image.src = placeholderDataUri;
-        failedCount += 1;
-        continue;
-      }
-
-      try {
-        image.src = await imageToDataUri(liveImage);
-        embeddedCount += 1;
-      } catch {
-        image.src = placeholderDataUri;
-        failedCount += 1;
-      }
-    }
-
-    return {
-      html: "<!DOCTYPE html>\n" + snapshot.outerHTML,
-      embeddedCount,
-      failedCount
-    };
-  }
+  window.addEventListener("appinstalled", hideInstallButton);
 
   saveButton.addEventListener("click", async () => {
-    saveButton.disabled = true;
-    setStatus("Preparing your offline menu...");
+    if (!installPrompt) {
+      showIosSteps();
+      return;
+    }
 
     try {
-      const snapshot = await buildSnapshot();
-      const blob = new Blob([snapshot.html], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "DFC-Menu.html";
-      link.rel = "noopener";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-      if (snapshot.failedCount > 0) {
-        setStatus("Menu downloaded. " + snapshot.failedCount + " image(s) could not be embedded, so embedded placeholders were used. If the file opens instead of downloading, use Share > Save to Files on iOS.");
-      } else {
-        setStatus("Menu downloaded with " + snapshot.embeddedCount + " embedded image(s). If it opens instead of downloading, use Share > Save to Files on iOS.");
-      }
+      installPrompt.prompt();
+      await installPrompt.userChoice;
     } catch {
-      setStatus("The menu could not be prepared. Please use your browser menu to save this page, or choose Print / Save as PDF.");
+      showIosSteps();
     } finally {
-      saveButton.disabled = false;
+      installPrompt = null;
     }
   });
 
-  printButton.addEventListener("click", () => window.print());
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(error => {
+      console.error("DFC service worker registration failed:", error);
+    });
+  }
 })();
 </script>
 </body>

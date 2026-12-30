@@ -49,6 +49,78 @@ body{
 }
 
 /* ======================================
+          SAVE / PRINT BAR
+====================================== */
+
+.save-bar{
+    position:sticky;
+    top:0;
+    z-index:1000;
+    padding:14px 16px 12px;
+    background:rgba(11,11,11,.96);
+    border-bottom:1px solid var(--border);
+    box-shadow:0 6px 22px rgba(0,0,0,.35);
+}
+
+.save-actions{
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
+.save-button,
+.print-button{
+    min-height:48px;
+    padding:12px 18px;
+    border-radius:999px;
+    border:1px solid var(--orange);
+    font:700 15px/1.2 Arial,sans-serif;
+    cursor:pointer;
+    transition:var(--transition);
+}
+
+.save-button{
+    background:var(--orange);
+    color:#111;
+}
+
+.print-button{
+    background:#1b1b1b;
+    color:var(--orange);
+}
+
+.save-button:hover,
+.save-button:focus-visible,
+.print-button:hover,
+.print-button:focus-visible{
+    transform:translateY(-2px);
+    box-shadow:0 6px 18px rgba(246,196,83,.24);
+}
+
+.save-button:disabled{
+    cursor:wait;
+    opacity:.65;
+}
+
+.save-status,
+.save-helper{
+    max-width:900px;
+    margin:7px auto 0;
+    text-align:center;
+    font-size:13px;
+    line-height:1.45;
+}
+
+.save-status{
+    color:var(--orange);
+}
+
+.save-helper{
+    color:var(--muted);
+}
+
+/* ======================================
             HERO SECTION
 ====================================== */
 
@@ -399,6 +471,83 @@ footer{
 
     max-width:1000px;
 
+}
+
+@media print{
+    @page{
+        margin:12mm;
+    }
+
+    html{
+        scroll-behavior:auto;
+    }
+
+    body{
+        background:#fff;
+        color:#111;
+        font-size:12pt;
+    }
+
+    .save-bar,
+    .tabs{
+        display:none !important;
+    }
+
+    .hero{
+        min-height:auto;
+        background:#fff;
+        page-break-after:always;
+    }
+
+    .hero-cover{
+        max-width:170mm;
+        max-height:240mm;
+        object-fit:contain;
+    }
+
+    .menu-section{
+        max-width:none;
+        padding:8mm 0;
+        page-break-before:auto;
+    }
+
+    .section-image{
+        margin-bottom:5mm;
+    }
+
+    .section-image img{
+        max-height:90mm;
+        object-fit:contain;
+        box-shadow:none;
+    }
+
+    .section-title{
+        color:#8a5700;
+        font-size:22pt;
+        margin-bottom:5mm;
+    }
+
+    .menu-item{
+        break-inside:avoid;
+        page-break-inside:avoid;
+        background:#fff;
+        color:#111;
+        border:1px solid #ccc;
+        box-shadow:none;
+    }
+
+    .menu-item span:first-child,
+    .menu-item span:last-child{
+        color:#111;
+    }
+
+    .menu-item span:first-child small{
+        color:#555;
+    }
+
+    footer{
+        color:#555;
+    }
 }
 
 .hero-cover{
